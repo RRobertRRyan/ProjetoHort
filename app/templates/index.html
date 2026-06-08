@@ -1,0 +1,208 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — HortFrut HORT{% endblock %}
+{% block page_name %}Dashboard{% endblock %}
+{% block content %}
+
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Dashboard <span class="accent">HORT</span></h1>
+    <p class="page-sub">Visão geral do estoque de hortifrutigranjeiros</p>
+  </div>
+</div>
+
+<!-- Stat cards -->
+<div class="stat-grid" id="statGrid">
+  <div class="stat-card loading"><div class="stat-icon">🧅</div><div class="stat-info"><span class="stat-label">Cebola Amarela</span><span class="stat-value" id="s-cebola_amarela">—</span></div></div>
+  <div class="stat-card loading"><div class="stat-icon">🟣</div><div class="stat-info"><span class="stat-label">Cebola Roxa</span><span class="stat-value" id="s-cebola_roxa">—</span></div></div>
+  <div class="stat-card loading"><div class="stat-icon">🧄</div><div class="stat-info"><span class="stat-label">Alho</span><span class="stat-value" id="s-alho">—</span></div></div>
+  <div class="stat-card loading"><div class="stat-icon">🧅</div><div class="stat-info"><span class="stat-label">Cebola Miúda</span><span class="stat-value" id="s-cebola_miuda">—</span></div></div>
+</div>
+
+<!-- Gráficos linha 1 -->
+<div class="dashboard-grid-3">
+  <div class="card">
+    <div class="card-header"><h2 class="card-title">Movimentos Recentes</h2></div>
+    <div class="chart-wrap"><canvas id="chartMovimentos"></canvas></div>
+  </div>
+  <div class="card">
+    <div class="card-header"><h2 class="card-title">Quebra por Produto</h2></div>
+    <div class="chart-wrap"><canvas id="chartQuebra"></canvas></div>
+  </div>
+  <div class="card">
+    <div class="card-header"><h2 class="card-title">Estoque Atual (kg)</h2></div>
+    <div class="chart-wrap"><canvas id="chartEstoque"></canvas></div>
+  </div>
+</div>
+
+<!-- Listas -->
+<div class="dashboard-grid">
+  <div class="card">
+    <div class="card-header">
+      <h2 class="card-title">Estoque Atual</h2>
+      <a href="/estoque" class="btn btn-sm btn-outline">Ver tudo →</a>
+    </div>
+    <div id="dashProdutos" class="product-list"></div>
+  </div>
+  <div class="card">
+    <div class="card-header">
+      <h2 class="card-title">Últimos Movimentos</h2>
+      <a href="/movimentos" class="btn btn-sm btn-outline">Ver tudo →</a>
+    </div>
+    <div id="dashMovimentos" class="movement-list"></div>
+  </div>
+</div>
+
+<!-- Gráfico balanço -->
+<div class="card">
+  <div class="card-header"><h2 class="card-title">Diferença no Último Balanço</h2></div>
+  <div class="chart-wrap" style="padding-bottom:1.2rem"><canvas id="chartBalanco" style="max-height:180px"></canvas></div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+let chartMovObj, chartQuebraObj, chartEstoqueObj, chartBalancoObj;
+
+function isDark() { return document.documentElement.getAttribute('data-theme') === 'dark'; }
+function textColor() { return isDark() ? '#f0ede4' : '#1a1a1a'; }
+function mutedColor() { return isDark() ? '#888880' : '#6b6b6b'; }
+function gridColor() { return isDark() ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.07)'; }
+
+const CORES = ['#c0392b','#f5c518','#27ae60','#e67e22','#8e44ad','#2980b9','#16a085'];
+
+function baseOpts(title) {
+  return {
+    responsive: true, maintainAspectRatio: true,
+    plugins: {
+      legend: { labels: { color: textColor(), font: { family: 'Barlow', size: 11 }, boxWidth: 12 } },
+      title: { display: false }
+    },
+    scales: {
+      x: { ticks: { color: mutedColor(), font: { size: 10 } }, grid: { color: gridColor() } },
+      y: { ticks: { color: mutedColor(), font: { size: 10 } }, grid: { color: gridColor() } }
+    }
+  };
+}
+
+function destroyAll() {
+  [chartMovObj, chartQuebraObj, chartEstoqueObj, chartBalancoObj].forEach(c => { if(c) c.destroy(); });
+}
+
+async function loadDashboard() {
+  const [resumo, produtos, movimentos, balancos] = await Promise.all([
+    api('/api/produtos/resumo'),
+    api('/api/produtos'),
+    api('/api/movimentos'),
+    api('/api/balancos'),
+  ]);
+
+  // Stat cards
+  const cats = {cebola_amarela:'s-cebola_amarela', cebola_roxa:'s-cebola_roxa', alho:'s-alho', cebola_miuda:'s-cebola_miuda'};
+  document.querySelectorAll('.stat-card').forEach(c => c.classList.remove('loading'));
+  for (const [cat, elId] of Object.entries(cats)) {
+    const d = resumo[cat];
+    const el = document.getElementById(elId);
+    el.textContent = d ? `${d.total_kg.toFixed(0)} kg` : '0 kg';
+  }
+
+  // Lista produtos
+  const pl = document.getElementById('dashProdutos');
+  pl.innerHTML = produtos.slice(0,6).map(p => `
+    <div class="product-row">
+      <span class="product-name">${p.nome}</span>
+      <div class="product-badges">
+        <span class="badge badge-kg">${p.unidade_kg.toFixed(1)} kg</span>
+        ${p.unidade_sacos > 0 ? `<span class="badge badge-sacos">${p.unidade_sacos} sc</span>` : ''}
+        ${p.unidade_caixas > 0 ? `<span class="badge badge-caixas">${p.unidade_caixas} cx</span>` : ''}
+      </div>
+    </div>`).join('') || '<p class="empty">Nenhum produto.</p>';
+
+  // Lista movimentos
+  const ml = document.getElementById('dashMovimentos');
+  ml.innerHTML = movimentos.slice(0,8).map(m => `
+    <div class="movement-row">
+      <span class="mov-type ${m.tipo}">${m.tipo === 'entrada' ? '▲' : '▼'} ${m.tipo}</span>
+      <span class="mov-name">${m.produto_nome}</span>
+      <span class="mov-qty">${m.quantidade_kg.toFixed(1)} kg</span>
+      <span class="mov-date">${m.data}</span>
+    </div>`).join('') || '<p class="empty">Nenhum movimento.</p>';
+
+  destroyAll();
+
+  // Chart 1: movimentos últimos 10 (barras entrada vs saída)
+  const ultMov = movimentos.slice(0, 10).reverse();
+  chartMovObj = new Chart(document.getElementById('chartMovimentos'), {
+    type: 'bar',
+    data: {
+      labels: ultMov.map(m => m.produto_nome.split(' ')[0] + ' ' + m.data.slice(0,5)),
+      datasets: [{
+        label: 'kg',
+        data: ultMov.map(m => m.tipo === 'entrada' ? m.quantidade_kg : -m.quantidade_kg),
+        backgroundColor: ultMov.map(m => m.tipo === 'entrada' ? 'rgba(39,174,96,0.7)' : 'rgba(192,57,43,0.7)'),
+        borderRadius: 4,
+      }]
+    },
+    options: { ...baseOpts(), plugins: { ...baseOpts().plugins, legend: { display: false } } }
+  });
+
+  // Chart 2: quebra por produto (saídas totais)
+  const quebraMap = {};
+  movimentos.filter(m => m.tipo === 'saida').forEach(m => {
+    quebraMap[m.produto_nome] = (quebraMap[m.produto_nome] || 0) + m.quantidade_kg;
+  });
+  const quebraLabels = Object.keys(quebraMap);
+  const quebraVals = Object.values(quebraMap);
+  chartQuebraObj = new Chart(document.getElementById('chartQuebra'), {
+    type: 'doughnut',
+    data: {
+      labels: quebraLabels.length ? quebraLabels : ['Sem dados'],
+      datasets: [{ data: quebraVals.length ? quebraVals : [1], backgroundColor: CORES, borderWidth: 0 }]
+    },
+    options: { ...baseOpts(), cutout: '60%', plugins: { legend: { position: 'bottom', labels: { color: textColor(), font: { size: 10 }, boxWidth: 10 } } } }
+  });
+
+  // Chart 3: estoque atual por produto
+  chartEstoqueObj = new Chart(document.getElementById('chartEstoque'), {
+    type: 'bar',
+    data: {
+      labels: produtos.map(p => p.nome.split(' ')[0]),
+      datasets: [{ label: 'kg', data: produtos.map(p => p.unidade_kg), backgroundColor: CORES, borderRadius: 5 }]
+    },
+    options: { ...baseOpts(), plugins: { ...baseOpts().plugins, legend: { display: false } }, indexAxis: 'y' }
+  });
+
+  // Chart 4: diferença no último balanço
+  const ultBalanco = balancos && balancos.length ? balancos[0] : null;
+  if (ultBalanco && ultBalanco.itens && ultBalanco.itens.length) {
+    const estoqueMap = {};
+    produtos.forEach(p => { estoqueMap[p.nome] = p.unidade_kg; });
+    const bLabels = ultBalanco.itens.map(i => i.produto_nome);
+    const bDiffs = ultBalanco.itens.map(i => {
+      const atual = estoqueMap[i.produto_nome] || 0;
+      return parseFloat((i.quantidade_kg - atual).toFixed(2));
+    });
+    chartBalancoObj = new Chart(document.getElementById('chartBalanco'), {
+      type: 'bar',
+      data: {
+        labels: bLabels,
+        datasets: [{
+          label: 'Diferença (kg)',
+          data: bDiffs,
+          backgroundColor: bDiffs.map(d => d >= 0 ? 'rgba(39,174,96,0.75)' : 'rgba(192,57,43,0.75)'),
+          borderRadius: 5,
+        }]
+      },
+      options: { ...baseOpts(), plugins: { ...baseOpts().plugins, legend: { display: false } } }
+    });
+  } else {
+    document.getElementById('chartBalanco').parentElement.parentElement.querySelector('.card-header h2').textContent = 'Diferença no Último Balanço — sem dados';
+  }
+}
+
+loadDashboard();
+
+// Atualiza cores dos gráficos ao trocar tema
+document.addEventListener('themeChanged', loadDashboard);
+</script>
+{% endblock %}
