@@ -1,3 +1,4 @@
+
 {% extends "base.html" %}
 {% block title %}Estoque — HortFrut HORT{% endblock %}
 {% block page_name %}Estoque{% endblock %}
@@ -10,81 +11,331 @@
   </div>
   <div class="page-actions">
     <button class="btn btn-yellow" onclick="exportarEstoque()">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+        <polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
+      </svg>
       Exportar CSV
     </button>
-    <button class="btn btn-primary" onclick="openModal('modalProduto')">+ Novo Produto</button>
+    <button class="btn btn-primary" onclick="abrirModalProduto()">+ Novo Produto</button>
   </div>
 </div>
 
 <div class="card">
   <div class="card-header">
     <input class="search-input" type="text" placeholder="Buscar produto..." oninput="filtrarProdutos(this.value)">
-    <select class="select-input" onchange="filtrarCategoria(this.value)">
+    <select class="select-input" id="filtroCat" onchange="filtrarCategoria(this.value)">
       <option value="">Todas as categorias</option>
-      <option value="cebola_amarela">Cebola Amarela</option>
-      <option value="cebola_roxa">Cebola Roxa</option>
-      <option value="alho">Alho</option>
-      <option value="cebola_miuda">Cebola Miúda</option>
     </select>
   </div>
   <div class="table-wrap">
-    <table class="data-table" id="tabelaProdutos">
-      <thead><tr><th>Produto</th><th>Categoria</th><th>KG</th><th>Sacos (UN)</th><th>Caixas (UN)</th><th>Preço/KG</th><th>Atualizado</th><th>Ações</th></tr></thead>
+    <table class="data-table">
+      <thead><tr><th>Produto</th><th>Categoria</th><th>KG</th><th>Sacos</th><th>Caixas</th><th>Preço/KG</th><th>Atualizado</th><th>Ações</th></tr></thead>
       <tbody id="tbodyProdutos"></tbody>
     </table>
   </div>
 </div>
 
-<!-- Modal Produto -->
+<!-- ═══ MODAL PRODUTO (com gerenciador embutido) ═══ -->
 <div class="modal-overlay hidden" id="modalProduto">
-  <div class="modal">
+  <div class="modal" style="max-width:520px">
     <div class="modal-header">
       <h3 id="modalProdutoTitle">Novo Produto</h3>
-      <button class="modal-close" onclick="closeModal('modalProduto')">✕</button>
+      <button class="modal-close" onclick="fecharModalProduto()">✕</button>
     </div>
     <div class="modal-body">
       <input type="hidden" id="produtoId">
-      <div class="form-group"><label>Nome do Produto</label><input class="form-input" type="text" id="produtoNome" placeholder="Ex: Cebola Amarela Extra"></div>
-      <div class="form-group"><label>Categoria</label>
-        <select class="form-input" id="produtoCategoria">
-          <option value="cebola_amarela">Cebola Amarela</option>
-          <option value="cebola_roxa">Cebola Roxa</option>
-          <option value="alho">Alho</option>
-          <option value="cebola_miuda">Cebola Miúda</option>
-        </select>
+
+      <div class="form-group">
+        <label>Nome do Produto</label>
+        <input class="form-input" type="text" id="produtoNome" placeholder="Ex: Cebola Amarela Extra">
       </div>
+
+      <!-- Categoria + botão gerenciar embutido -->
+      <div class="form-group">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px">
+          <label style="margin:0">Categoria</label>
+          <button type="button" class="btn btn-sm btn-ghost" id="btnToggleCats"
+            onclick="toggleGerenciarCats()" style="padding:3px 10px;font-size:0.76rem">
+            ⚙️ Gerenciar categorias
+          </button>
+        </div>
+        <select class="form-input" id="produtoCategoria"></select>
+      </div>
+
+      <!-- Painel gerenciar categorias (colapsável) -->
+      <div id="painelCats" style="display:none;background:var(--bg2);border-radius:10px;
+        padding:1rem;border:1.5px solid var(--border);flex-direction:column;gap:0.7rem">
+
+        <div style="font-size:0.75rem;font-weight:800;color:var(--text-muted);
+          text-transform:uppercase;letter-spacing:0.5px" id="formCatLabel">Nova Categoria</div>
+
+        <input type="hidden" id="gcCatId">
+
+        <div class="form-row">
+          <div class="form-group" style="flex:2">
+            <label>Nome</label>
+            <input class="form-input" type="text" id="gcNome" placeholder="Ex: Tomate">
+          </div>
+          <div class="form-group" style="flex:0 0 68px">
+            <label>Ícone</label>
+            <div id="gcIconeDisplay" onclick="togglePickerIcone()"
+              style="height:44px;border:2px solid var(--border);border-radius:8px;
+              display:flex;align-items:center;justify-content:center;font-size:1.5rem;
+              cursor:pointer;background:var(--bg);transition:border-color 0.15s"
+              title="Escolher ícone">📦</div>
+            <input type="hidden" id="gcIcone" value="📦">
+          </div>
+          <div class="form-group" style="flex:0 0 56px">
+            <label>Cor</label>
+            <input class="form-input" type="color" id="gcCor" value="#c0392b"
+              style="height:44px;padding:4px 5px;cursor:pointer">
+          </div>
+        </div>
+
+        <!-- Picker de ícones (colapsável) -->
+        <div id="iconePicker" style="display:none;background:var(--surface);
+          border:1.5px solid var(--border);border-radius:8px;padding:0.7rem">
+          <div style="display:flex;gap:5px;margin-bottom:6px;flex-wrap:wrap">
+            <button class="icon-cat-btn active" onclick="filtrarIcones(event,'hortifruti')">🥦 Hortifrutti</button>
+            <button class="icon-cat-btn" onclick="filtrarIcones(event,'raizes')">🥔 Raízes</button>
+            <button class="icon-cat-btn" onclick="filtrarIcones(event,'frutas')">🍎 Frutas</button>
+            <button class="icon-cat-btn" onclick="filtrarIcones(event,'graos')">🌾 Grãos</button>
+            <button class="icon-cat-btn" onclick="filtrarIcones(event,'outros')">📦 Outros</button>
+          </div>
+          <div id="iconeGrid" style="display:grid;grid-template-columns:repeat(8,1fr);
+            gap:3px;max-height:140px;overflow-y:auto"></div>
+        </div>
+
+        <div style="display:flex;gap:6px">
+          <button class="btn btn-primary btn-sm" style="flex:1" onclick="salvarCatInline()">
+            💾 Salvar categoria
+          </button>
+          <button class="btn btn-ghost btn-sm" onclick="resetFormCat()">Limpar</button>
+        </div>
+
+        <!-- Lista de categorias existentes -->
+        <div id="listaCatsModal" style="display:flex;flex-direction:column;gap:4px;
+          max-height:200px;overflow-y:auto;border-top:1px solid var(--border);padding-top:0.6rem"></div>
+      </div>
+
       <div class="form-row">
-        <div class="form-group"><label>KG em Estoque</label><input class="form-input" type="number" id="produtoKg" placeholder="0.00" step="0.01"></div>
-        <div class="form-group"><label>Sacos (UN)</label><input class="form-input" type="number" id="produtoSacos" placeholder="0"></div>
-        <div class="form-group"><label>Caixas (UN)</label><input class="form-input" type="number" id="produtoCaixas" placeholder="0"></div>
+        <div class="form-group"><label>KG em Estoque</label>
+          <input class="form-input" type="number" id="produtoKg" placeholder="0.00" step="0.01"></div>
+        <div class="form-group"><label>Sacos (UN)</label>
+          <input class="form-input" type="number" id="produtoSacos" placeholder="0"></div>
+        <div class="form-group"><label>Caixas (UN)</label>
+          <input class="form-input" type="number" id="produtoCaixas" placeholder="0"></div>
       </div>
-      <div class="form-group"><label>Preço por KG (R$)</label><input class="form-input" type="number" id="produtoPreco" placeholder="0.00" step="0.01"></div>
+      <div class="form-group"><label>Preço por KG (R$)</label>
+        <input class="form-input" type="number" id="produtoPreco" placeholder="0.00" step="0.01"></div>
     </div>
     <div class="modal-footer">
-      <button class="btn btn-ghost" onclick="closeModal('modalProduto')">Cancelar</button>
-      <button class="btn btn-primary" onclick="salvarProduto()">Salvar</button>
+      <button class="btn btn-ghost" onclick="fecharModalProduto()">Cancelar</button>
+      <button class="btn btn-primary" onclick="salvarProduto()">Salvar produto</button>
     </div>
   </div>
 </div>
+
 {% endblock %}
 
 {% block scripts %}
+<style>
+.icon-cat-btn {
+  padding: 3px 9px; border-radius: 99px; border: 1.5px solid var(--border);
+  background: var(--surface); font-size: 0.72rem; font-weight: 700;
+  cursor: pointer; transition: all 0.15s; color: var(--text-muted);
+  font-family: 'Barlow', sans-serif;
+}
+.icon-cat-btn.active { background: var(--vermelho); color: white; border-color: var(--vermelho); }
+.icon-opt {
+  font-size: 1.3rem; padding: 5px; border-radius: 7px; cursor: pointer;
+  text-align: center; transition: background 0.12s; border: 2px solid transparent;
+  background: none; width: 100%;
+}
+.icon-opt:hover    { background: var(--bg2); }
+.icon-opt.selected { border-color: var(--vermelho); background: var(--bg2); }
+</style>
 <script>
-let todosProdutos = [];
+var todosProdutos = [];
+var todasCats     = [];
+var iconeCategoria = 'hortifruti';
 
+const ICONES = {
+  hortifruti: ['🧅','🧄','🥦','🥬','🥒','🌽','🌶️','🫑','🥕','🍆','🍅','🥑','🫛','🥗','🌿','🫚','🧂','🥝'],
+  raizes:     ['🥔','🍠','🌰','🥜','🫘','🍄','🌱','🪴','🌾','🧅','🫚','🥕'],
+  frutas:     ['🍎','🍊','🍋','🍇','🍓','🫐','🍈','🍑','🍒','🥭','🍍','🥝','🍌','🍐','🍏','🫒','🍉'],
+  graos:      ['🌾','🌽','🫘','🥜','🌰','🍞','🫓','🥐','🧆','🍚','🌿','🫙'],
+  outros:     ['📦','🛒','⚖️','🏪','🚚','❄️','🔖','💰','📋','🗂️','🏷️','✅','⭐','🔴','🟡','🟢','🟠','🟣'],
+};
+
+// ── Modal produto ─────────────────────────────────────────
+function abrirModalProduto() {
+  document.getElementById('produtoId').value                = '';
+  document.getElementById('produtoNome').value              = '';
+  document.getElementById('produtoKg').value                = '';
+  document.getElementById('produtoSacos').value             = '';
+  document.getElementById('produtoCaixas').value            = '';
+  document.getElementById('produtoPreco').value             = '';
+  document.getElementById('modalProdutoTitle').textContent  = 'Novo Produto';
+  document.getElementById('painelCats').style.display       = 'none';
+  document.getElementById('iconePicker').style.display      = 'none';
+  openModal('modalProduto');
+}
+
+function fecharModalProduto() {
+  document.getElementById('painelCats').style.display = 'none';
+  document.getElementById('iconePicker').style.display = 'none';
+  document.getElementById('produtoId').value = '';
+  document.getElementById('modalProdutoTitle').textContent = 'Novo Produto';
+  closeModal('modalProduto');
+}
+
+// ── Toggle painel categorias ──────────────────────────────
+function toggleGerenciarCats() {
+  const painel = document.getElementById('painelCats');
+  const aberto = painel.style.display === 'flex';
+  painel.style.display = aberto ? 'none' : 'flex';
+  document.getElementById('iconePicker').style.display = 'none';
+  if (!aberto) renderListaCatsModal();
+}
+
+// ── Picker de ícones ──────────────────────────────────────
+function togglePickerIcone() {
+  const picker  = document.getElementById('iconePicker');
+  const display = document.getElementById('gcIconeDisplay');
+  const aberto  = picker.style.display !== 'none';
+  picker.style.display      = aberto ? 'none' : 'block';
+  display.style.borderColor = aberto ? 'var(--border)' : 'var(--vermelho)';
+  if (!aberto) renderIconeGrid(iconeCategoria);
+}
+
+function filtrarIcones(ev, cat) {
+  iconeCategoria = cat;
+  document.querySelectorAll('.icon-cat-btn').forEach(b => b.classList.remove('active'));
+  ev.target.classList.add('active');
+  renderIconeGrid(cat);
+}
+
+function renderIconeGrid(cat) {
+  const atual = document.getElementById('gcIcone').value;
+  document.getElementById('iconeGrid').innerHTML = ICONES[cat].map(ic => `
+    <button class="icon-opt ${ic === atual ? 'selected' : ''}"
+      onclick="selecionarIcone('${ic}')">${ic}</button>`).join('');
+}
+
+function selecionarIcone(icone) {
+  document.getElementById('gcIcone').value              = icone;
+  document.getElementById('gcIconeDisplay').textContent = icone;
+  document.getElementById('iconePicker').style.display  = 'none';
+  document.getElementById('gcIconeDisplay').style.borderColor = 'var(--border)';
+  renderIconeGrid(iconeCategoria);
+}
+
+// ── Categorias ────────────────────────────────────────────
+async function loadCategorias() {
+  todasCats = await api('/api/categorias');
+  preencherSelects();
+  renderListaCatsModal();
+}
+
+function preencherSelects() {
+  const filtro    = document.getElementById('filtroCat');
+  const selProd   = document.getElementById('produtoCategoria');
+  const valFiltro = filtro.value;
+  const valProd   = selProd.value;
+
+  filtro.innerHTML = '<option value="">Todas as categorias</option>' +
+    todasCats.map(c => `<option value="${c.slug}">${c.icone} ${c.nome}</option>`).join('');
+  selProd.innerHTML = todasCats.map(c =>
+    `<option value="${c.slug}">${c.icone} ${c.nome}</option>`).join('');
+
+  if (valFiltro) filtro.value  = valFiltro;
+  if (valProd)   selProd.value = valProd;
+}
+
+function renderListaCatsModal() {
+  const el = document.getElementById('listaCatsModal');
+  if (!todasCats.length) {
+    el.innerHTML = '<p style="color:var(--text-muted);font-size:0.82rem">Nenhuma categoria.</p>';
+    return;
+  }
+  el.innerHTML = todasCats.map(c => `
+    <div style="display:flex;align-items:center;gap:0.6rem;padding:0.5rem 0.7rem;
+      background:var(--surface);border:1.5px solid var(--border);border-radius:8px;
+      border-left:4px solid ${c.cor}">
+      <span style="font-size:1.2rem">${c.icone}</span>
+      <span style="flex:1;font-weight:600;font-size:0.87rem">${esc(c.nome)}</span>
+      <span style="font-size:0.7rem;color:var(--text-muted)">${c.slug}</span>
+      <button class="btn btn-sm btn-outline" style="padding:3px 8px"
+        onclick='editarCatInline(${JSON.stringify(c)})'>✏️</button>
+      <button class="btn btn-sm btn-danger"  style="padding:3px 8px"
+        onclick="deletarCatInline(${c.id},'${esc(c.nome)}')">🗑️</button>
+    </div>`).join('');
+}
+
+function editarCatInline(c) {
+  document.getElementById('formCatLabel').textContent       = 'Editar Categoria';
+  document.getElementById('gcCatId').value                  = c.id;
+  document.getElementById('gcNome').value                   = c.nome;
+  document.getElementById('gcIcone').value                  = c.icone;
+  document.getElementById('gcIconeDisplay').textContent     = c.icone;
+  document.getElementById('gcCor').value                    = c.cor;
+  document.getElementById('iconePicker').style.display      = 'none';
+  document.getElementById('gcNome').focus();
+}
+
+function resetFormCat() {
+  document.getElementById('formCatLabel').textContent       = 'Nova Categoria';
+  document.getElementById('gcCatId').value                  = '';
+  document.getElementById('gcNome').value                   = '';
+  document.getElementById('gcIcone').value                  = '📦';
+  document.getElementById('gcIconeDisplay').textContent     = '📦';
+  document.getElementById('gcCor').value                    = '#c0392b';
+  document.getElementById('iconePicker').style.display      = 'none';
+}
+
+async function salvarCatInline() {
+  const id    = document.getElementById('gcCatId').value;
+  const nome  = document.getElementById('gcNome').value.trim();
+  const icone = document.getElementById('gcIcone').value || '📦';
+  const cor   = document.getElementById('gcCor').value;
+  if (!nome) { toast('Informe o nome da categoria.', 'erro'); return; }
+  const res = id
+    ? await apiPost(`/api/categorias/${id}`, { nome, icone, cor }, 'PUT')
+    : await apiPost('/api/categorias', { nome, icone, cor });
+  if (res.erro) { toast(res.erro, 'erro'); return; }
+  toast(id ? 'Categoria atualizada!' : 'Categoria criada!');
+  resetFormCat();
+  await loadCategorias();
+}
+
+async function deletarCatInline(id, nome) {
+  if (!confirm(`Excluir a categoria "${nome}"?`)) return;
+  const res = await apiPost(`/api/categorias/${id}`, {}, 'DELETE');
+  if (res.erro) { toast(res.erro, 'erro'); return; }
+  toast('Categoria excluída.');
+  await loadCategorias();
+}
+
+// ── Produtos ──────────────────────────────────────────────
 async function loadProdutos() {
   todosProdutos = await api('/api/produtos');
   renderProdutos(todosProdutos);
 }
 
 function renderProdutos(lista) {
+  const catMap = {};
+  todasCats.forEach(c => { catMap[c.slug] = c; });
   const tbody = document.getElementById('tbodyProdutos');
-  const catLabels = {cebola_amarela:'Cebola Amarela', cebola_roxa:'Cebola Roxa', alho:'Alho', cebola_miuda:'Cebola Miúda'};
-  tbody.innerHTML = lista.map(p => `
-    <tr>
+  tbody.innerHTML = lista.map(p => {
+    const cat   = catMap[p.categoria];
+    const label = cat ? `${cat.icone} ${cat.nome}` : p.categoria;
+    const cor   = cat ? cat.cor : '#888';
+    return `<tr>
       <td><strong>${p.nome}</strong></td>
-      <td><span class="cat-badge cat-${p.categoria}">${catLabels[p.categoria] || p.categoria}</span></td>
+      <td><span style="background:${cor}22;color:${cor};border-radius:99px;
+        padding:3px 10px;font-size:0.75rem;font-weight:700">${label}</span></td>
       <td class="num">${p.unidade_kg.toFixed(2)}</td>
       <td class="num">${p.unidade_sacos}</td>
       <td class="num">${p.unidade_caixas}</td>
@@ -92,42 +343,50 @@ function renderProdutos(lista) {
       <td class="date-cell">${p.atualizado_em}</td>
       <td><div class="action-btns">
         <button class="btn btn-sm btn-outline" onclick='editarProduto(${JSON.stringify(p)})'>Editar</button>
-        <button class="btn btn-sm btn-danger" onclick="deletarProduto(${p.id})">Excluir</button>
+        <button class="btn btn-sm btn-danger"  onclick="deletarProduto(${p.id})">Excluir</button>
       </div></td>
-    </tr>`).join('') || '<tr><td colspan="8" class="empty-row">Nenhum produto cadastrado.</td></tr>';
+    </tr>`;
+  }).join('') || '<tr><td colspan="8" class="empty-row">Nenhum produto cadastrado.</td></tr>';
 }
 
-function filtrarProdutos(q) { renderProdutos(todosProdutos.filter(p => p.nome.toLowerCase().includes(q.toLowerCase()))); }
-function filtrarCategoria(cat) { renderProdutos(cat ? todosProdutos.filter(p => p.categoria === cat) : todosProdutos); }
+function filtrarProdutos(q) {
+  renderProdutos(todosProdutos.filter(p => p.nome.toLowerCase().includes(q.toLowerCase())));
+}
+function filtrarCategoria(cat) {
+  renderProdutos(cat ? todosProdutos.filter(p => p.categoria === cat) : todosProdutos);
+}
 
 function editarProduto(p) {
+  document.getElementById('painelCats').style.display     = 'none';
+  document.getElementById('iconePicker').style.display    = 'none';
   document.getElementById('modalProdutoTitle').textContent = 'Editar Produto';
-  document.getElementById('produtoId').value = p.id;
-  document.getElementById('produtoNome').value = p.nome;
-  document.getElementById('produtoCategoria').value = p.categoria;
-  document.getElementById('produtoKg').value = p.unidade_kg;
-  document.getElementById('produtoSacos').value = p.unidade_sacos;
-  document.getElementById('produtoCaixas').value = p.unidade_caixas;
-  document.getElementById('produtoPreco').value = p.preco_kg;
+  document.getElementById('produtoId').value               = p.id;
+  document.getElementById('produtoNome').value             = p.nome;
+  document.getElementById('produtoCategoria').value        = p.categoria;
+  document.getElementById('produtoKg').value               = p.unidade_kg;
+  document.getElementById('produtoSacos').value            = p.unidade_sacos;
+  document.getElementById('produtoCaixas').value           = p.unidade_caixas;
+  document.getElementById('produtoPreco').value            = p.preco_kg;
   openModal('modalProduto');
 }
 
 async function salvarProduto() {
   const id = document.getElementById('produtoId').value;
   const dados = {
-    nome: document.getElementById('produtoNome').value,
-    categoria: document.getElementById('produtoCategoria').value,
-    unidade_kg: document.getElementById('produtoKg').value || 0,
-    unidade_sacos: document.getElementById('produtoSacos').value || 0,
+    nome:           document.getElementById('produtoNome').value,
+    categoria:      document.getElementById('produtoCategoria').value,
+    unidade_kg:     document.getElementById('produtoKg').value     || 0,
+    unidade_sacos:  document.getElementById('produtoSacos').value  || 0,
     unidade_caixas: document.getElementById('produtoCaixas').value || 0,
-    preco_kg: document.getElementById('produtoPreco').value || 0,
+    preco_kg:       document.getElementById('produtoPreco').value  || 0,
   };
-  const res = await apiPost(id ? `/api/produtos/${id}` : '/api/produtos', dados, id ? 'PUT' : 'POST');
+  const res = await apiPost(
+    id ? `/api/produtos/${id}` : '/api/produtos',
+    dados, id ? 'PUT' : 'POST'
+  );
   if (res.erro) { toast(res.erro, 'erro'); return; }
   toast('Produto salvo!');
-  closeModal('modalProduto');
-  document.getElementById('produtoId').value = '';
-  document.getElementById('modalProdutoTitle').textContent = 'Novo Produto';
+  fecharModalProduto();
   loadProdutos();
 }
 
@@ -139,16 +398,26 @@ async function deletarProduto(id) {
 }
 
 function exportarEstoque() {
-  const catLabels = {cebola_amarela:'Cebola Amarela', cebola_roxa:'Cebola Roxa', alho:'Alho', cebola_miuda:'Cebola Miúda'};
+  const catMap = {};
+  todasCats.forEach(c => { catMap[c.slug] = c.nome; });
   const dados = todosProdutos.map(p => ({
-    Nome: p.nome, Categoria: catLabels[p.categoria] || p.categoria,
-    'KG': p.unidade_kg.toFixed(2), 'Sacos': p.unidade_sacos,
-    'Caixas': p.unidade_caixas, 'Preco_KG': p.preco_kg.toFixed(2),
-    'Atualizado_em': p.atualizado_em
+    Nome: p.nome, Categoria: catMap[p.categoria] || p.categoria,
+    KG: p.unidade_kg.toFixed(2), Sacos: p.unidade_sacos,
+    Caixas: p.unidade_caixas, Preco_KG: p.preco_kg.toFixed(2),
+    Atualizado_em: p.atualizado_em,
   }));
   exportCSV(dados, `estoque_${new Date().toISOString().slice(0,10)}.csv`);
 }
 
-loadProdutos();
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, c =>
+    ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+async function init() {
+  await loadCategorias();
+  await loadProdutos();
+}
+init();
 </script>
 {% endblock %}

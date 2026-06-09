@@ -193,3 +193,75 @@ class BalancoService:
                        "quantidade_kg":i["quantidade_kg"],"quantidade_sacos":i["quantidade_sacos"],
                        "quantidade_caixas":i["quantidade_caixas"]} for i in itens]
         }
+
+class CategoriaService:
+    @staticmethod
+    def listar():
+        conn = get_db()
+        rows = conn.execute("SELECT * FROM categorias ORDER BY nome").fetchall()
+        conn.close()
+        return [CategoriaService._row(r) for r in rows]
+
+    @staticmethod
+    def buscar_por_id(cid):
+        conn = get_db()
+        row = conn.execute("SELECT * FROM categorias WHERE id=?", (cid,)).fetchone()
+        conn.close()
+        return CategoriaService._row(row) if row else None
+
+    @staticmethod
+    def criar(d):
+        import re
+        slug = re.sub(r'[^a-z0-9_]', '_', d["nome"].lower().strip())
+        conn = get_db()
+        exist = conn.execute("SELECT id FROM categorias WHERE slug=?", (slug,)).fetchone()
+        if exist:
+            conn.close()
+            raise ValueError(f"Categoria '{slug}' já existe.")
+        cur = conn.execute(
+            "INSERT INTO categorias(slug,nome,icone,cor) VALUES(?,?,?,?)",
+            (slug, d["nome"].strip(), d.get("icone","📦"), d.get("cor","#c0392b"))
+        )
+        conn.commit()
+        row = conn.execute("SELECT * FROM categorias WHERE id=?", (cur.lastrowid,)).fetchone()
+        conn.close()
+        return CategoriaService._row(row)
+
+    @staticmethod
+    def atualizar(cid, d):
+        conn = get_db()
+        conn.execute(
+            "UPDATE categorias SET nome=?,icone=?,cor=? WHERE id=?",
+            (d["nome"].strip(), d.get("icone","📦"), d.get("cor","#c0392b"), cid)
+        )
+        conn.commit()
+        row = conn.execute("SELECT * FROM categorias WHERE id=?", (cid,)).fetchone()
+        conn.close()
+        return CategoriaService._row(row)
+
+    @staticmethod
+    def deletar(cid):
+        conn = get_db()
+        cat = conn.execute("SELECT slug FROM categorias WHERE id=?", (cid,)).fetchone()
+        if cat:
+            uso = conn.execute(
+                "SELECT COUNT(*) FROM produtos WHERE categoria=?", (cat["slug"],)
+            ).fetchone()[0]
+            if uso > 0:
+                conn.close()
+                raise ValueError(f"Categoria possui {uso} produto(s) vinculado(s).")
+        conn.execute("DELETE FROM categorias WHERE id=?", (cid,))
+        conn.commit()
+        conn.close()
+
+    @staticmethod
+    def _row(r):
+        return {
+            "id":         r["id"],
+            "slug":       r["slug"],
+            "nome":       r["nome"],
+            "icone":      r["icone"],
+            "cor":        r["cor"],
+            "criado_em":  fmt_dt(r["criado_em"]),
+        }
+    

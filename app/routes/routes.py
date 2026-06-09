@@ -1,11 +1,11 @@
 from flask import Blueprint, jsonify, request, render_template
-from app.services.services import ProdutoService, MovimentoService, BalancoService
+from app.services.services import ProdutoService, MovimentoService, BalancoService, CategoriaService
 
 main_bp = Blueprint("main", __name__)
 api_bp = Blueprint("api", __name__, url_prefix="/api")
 
 
-# ─── Pages ──────────────────────────────────────────────────────────────────
+# ─── Pages ───────────────────────────────────────────────
 @main_bp.route("/")
 def index():
     return render_template("index.html")
@@ -22,8 +22,12 @@ def movimentos():
 def balanco():
     return render_template("balanco.html")
 
+@main_bp.route("/categorias")
+def categorias():
+    return render_template("categorias.html")
 
-# ─── API: Produtos ───────────────────────────────────────────────────────────
+
+# ─── API: Produtos ────────────────────────────────────────
 @api_bp.route("/produtos", methods=["GET"])
 def get_produtos():
     return jsonify(ProdutoService.listar_todos())
@@ -54,7 +58,7 @@ def resumo_estoque():
     return jsonify(ProdutoService.resumo_estoque())
 
 
-# ─── API: Movimentos ─────────────────────────────────────────────────────────
+# ─── API: Movimentos ──────────────────────────────────────
 @api_bp.route("/movimentos", methods=["GET"])
 def get_movimentos():
     pid = request.args.get("produto_id", type=int)
@@ -72,7 +76,7 @@ def post_movimento():
         return jsonify({"erro": str(e)}), 400
 
 
-# ─── API: Balanço ────────────────────────────────────────────────────────────
+# ─── API: Balanço ─────────────────────────────────────────
 @api_bp.route("/balancos", methods=["GET"])
 def get_balancos():
     return jsonify(BalancoService.listar())
@@ -91,3 +95,35 @@ def get_balanco(bid):
     if not b:
         return jsonify({"erro": "Não encontrado"}), 404
     return jsonify(b)
+
+
+# ─── API: Categorias ──────────────────────────────────────
+@api_bp.route("/categorias", methods=["GET"])
+def get_categorias():
+    return jsonify(CategoriaService.listar())
+
+@api_bp.route("/categorias", methods=["POST"])
+def post_categoria():
+    dados = request.get_json()
+    try:
+        return jsonify(CategoriaService.criar(dados)), 201
+    except ValueError as e:
+        return jsonify({"erro": str(e)}), 422
+    except Exception as e:
+        return jsonify({"erro": str(e)}), 400
+
+@api_bp.route("/categorias/<int:cid>", methods=["PUT"])
+def put_categoria(cid):
+    dados = request.get_json()
+    try:
+        return jsonify(CategoriaService.atualizar(cid, dados))
+    except Exception as e:
+        return jsonify({"erro": str(e)}), 400
+
+@api_bp.route("/categorias/<int:cid>", methods=["DELETE"])
+def delete_categoria(cid):
+    try:
+        CategoriaService.deletar(cid)
+        return jsonify({"mensagem": "Categoria removida."})
+    except ValueError as e:
+        return jsonify({"erro": str(e)}), 422

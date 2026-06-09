@@ -16,6 +16,14 @@ def init_db():
     conn = get_db()
     c = conn.cursor()
     c.executescript("""
+        CREATE TABLE IF NOT EXISTS categorias (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            slug TEXT NOT NULL UNIQUE,
+            nome TEXT NOT NULL,
+            icone TEXT DEFAULT '📦',
+            cor TEXT DEFAULT '#c0392b',
+            criado_em TEXT DEFAULT (datetime('now'))
+        );
         CREATE TABLE IF NOT EXISTS produtos (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             nome TEXT NOT NULL,
@@ -55,7 +63,22 @@ def init_db():
             FOREIGN KEY(balanco_id) REFERENCES balancos(id)
         );
     """)
-    # Seed if empty
+
+    # Seed categorias
+    count_cat = c.execute("SELECT COUNT(*) FROM categorias").fetchone()[0]
+    if count_cat == 0:
+        cat_seeds = [
+            ("cebola_amarela", "Cebola Amarela", "🧅", "#f5c518"),
+            ("cebola_roxa",    "Cebola Roxa",    "🟣", "#8e44ad"),
+            ("alho",           "Alho",           "🧄", "#27ae60"),
+            ("cebola_miuda",   "Cebola Miúda",   "🧅", "#c0392b"),
+        ]
+        c.executemany(
+            "INSERT INTO categorias(slug,nome,icone,cor) VALUES(?,?,?,?)",
+            cat_seeds
+        )
+
+    # Seed produtos
     count = c.execute("SELECT COUNT(*) FROM produtos").fetchone()[0]
     if count == 0:
         seeds = [
